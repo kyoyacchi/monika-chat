@@ -1,7 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
 import { delMany, getMany, keys, set } from 'idb-keyval'
 
-const DEFAULT_MODEL = 'gemini-3.5-flash-lite'
+const MODELS = [
+  { id: 'gemini-3.5-flash-lite', name: 'Gemini 3.5 Flash Lite', icon: 'crown', iconLabel: 'Default' },
+  { id: 'gemini-3.1-flash-lite', name: 'Gemini 3.1 Flash Lite' },
+  { id: 'gemini-4-hydrogen', name: 'Gemini 4 Hydrogen', icon: 'hourglass', iconLabel: 'Hourglass' },
+  { id: 'gemini-3.8-flash', name: 'Gemini 3.8 Flash', icon: 'hourglass', iconLabel: 'Hourglass' },
+]
+const DEFAULT_MODEL = MODELS[0].id
+// A saved model that is no longer listed (typed in the old text field) falls back to the default.
+const knownModel = (id) => (MODELS.some((m) => m.id === id) ? id : DEFAULT_MODEL)
 const CHAT_KEY = 'monika_chat' // legacy single-chat key, migrated on first run
 const INDEX_KEY = 'monika_chats'
 const ACTIVE_KEY = 'monika_active_chat'
@@ -356,7 +364,7 @@ function buildContents(history) {
 const friendlyError = (status, msg) => {
   if (status === 400 && /api key/i.test(msg)) return 'API key looks invalid. Check it in the API key settings.'
   if (status === 403) return 'This API key does not have access. Create a new key in Google AI Studio.'
-  if (status === 404) return 'Model not found. Check the model name in the API key settings.'
+  if (status === 404) return 'This model is not available. Pick another one in the API key settings.'
   if (status === 429) return 'Rate limit hit (free tier). Wait a minute and try again.'
   if (status >= 500) return 'Gemini is having trouble. Try again in a moment.'
   return msg
@@ -506,6 +514,96 @@ const ExportIcon = () => <Ico><path d="M12 15V3" /><path d="m7 8 5-5 5 5" /><pat
 const KeyIcon = () => <Ico><circle cx="8" cy="15" r="4" /><path d="m11 12 9-9" /><path d="m16 7 3 3" /></Ico>
 const ChevronIcon = ({ dir }) => <Ico size={24}><path d={dir === 'left' ? 'm15 5-7 7 7 7' : 'm9 5 7 7-7 7'} /></Ico>
 
+const CrownIcon = () => <Ico size={17}><path d="m3 7 4.5 4L12 4l4.5 7L21 7l-2 11H5Z" /><path d="M5 21h14" /></Ico>
+const HourglassIcon = () => <Ico size={17}><path d="M6 3h12M6 21h12" /><path d="M7 3v3c0 3 5 4 5 6s-5 3-5 6v3" /><path d="M17 3v3c0 3-5 4-5 6s5 3 5 6v3" /></Ico>
+const MODEL_ICONS = { crown: CrownIcon, hourglass: HourglassIcon }
+
+function ModelOption({ model }) {
+  const Icon = MODEL_ICONS[model.icon]
+  return (
+    <>
+      <span className="model-name">{model.name}</span>
+      {Icon && (
+        <span className={`model-icon ${model.icon}`} role="img" aria-label={model.iconLabel}>
+          <Icon />
+        </span>
+      )}
+    </>
+  )
+}
+
+// A native <select> can't show SVG icons, so this is a small custom listbox.
+// The hidden input hands the value to the settings form.
+function ModelSelect({ defaultValue }) {
+  const [value, setValue] = useState(() => knownModel(defaultValue))
+  const [open, setOpen] = useState(false)
+  const [active, setActive] = useState(0)
+  const btnRef = useRef(null)
+  const selected = MODELS.findIndex((m) => m.id === value)
+
+  const openList = () => { setActive(selected); setOpen(true) }
+  const choose = (i) => { setValue(MODELS[i].id); setOpen(false) }
+
+  const onKeyDown = (e) => {
+    if (!open) {
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); openList() }
+      return
+    }
+    const last = MODELS.length - 1
+    if (e.key === 'Escape') {
+      e.stopPropagation() // close only the list, not the whole dialog
+      setOpen(false)
+    } else if (e.key === 'Tab') setOpen(false)
+    else if (e.key === 'ArrowDown') { e.preventDefault(); setActive((i) => Math.min(i + 1, last)) }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); setActive((i) => Math.max(i - 1, 0)) }
+    else if (e.key === 'Home') { e.preventDefault(); setActive(0) }
+    else if (e.key === 'End') { e.preventDefault(); setActive(last) }
+    else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); choose(active) }
+  }
+
+  return (
+    <div className="field">
+      <span id="model-label">Model</span>
+      <div className="select">
+        <input type="hidden" name="model" value={value} />
+        <button
+          ref={btnRef}
+          type="button"
+          className="select-btn"
+          role="combobox"
+          aria-haspopup="listbox"
+          aria-expanded={open}
+          aria-controls="model-list"
+          aria-labelledby="model-label"
+          aria-activedescendant={open ? `model-opt-${active}` : undefined}
+          onClick={() => (open ? setOpen(false) : openList())}
+          onBlur={() => setOpen(false)}
+          onKeyDown={onKeyDown}
+        >
+          <ModelOption model={MODELS[selected]} />
+          <span className="chev" aria-hidden="true"><Ico size={18}><path d="m6 9 6 6 6-6" /></Ico></span>
+        </button>
+        <ul id="model-list" className="select-list" role="listbox" aria-labelledby="model-label" hidden={!open}>
+          {MODELS.map((m, i) => (
+            <li
+              key={m.id}
+              id={`model-opt-${i}`}
+              role="option"
+              aria-selected={m.id === value}
+              className={i === active ? 'active' : ''}
+              onMouseDown={(e) => e.preventDefault()}
+              onMouseEnter={() => setActive(i)}
+              onClick={() => { choose(i); btnRef.current?.focus() }}
+            >
+              <ModelOption model={m} />
+            </li>
+          ))}
+        </ul>
+      </div>
+    </div>
+  )
+}
+
 function IconBtn({ label, onClick, disabled, children }) {
   return (
     <button type="button" className="mini" onClick={onClick} disabled={disabled} aria-label={label} title={label}>
@@ -523,7 +621,7 @@ const readComposer = (el) => el.innerText.replace(/\u00a0/g, ' ').replace(/\n$/,
 
 export default function App() {
   const [apiKey, setApiKey] = useState(() => load('gemini_api_key'))
-  const [model, setModel] = useState(() => load('gemini_model', DEFAULT_MODEL))
+  const [model, setModel] = useState(() => knownModel(load('gemini_model', DEFAULT_MODEL)))
   const [showSettings, setShowSettings] = useState(false)
   const [boot] = useState(initChats)
   const [messages, setMessages] = useState(boot.messages)
@@ -1134,7 +1232,7 @@ export default function App() {
     e.preventDefault()
     const f = new FormData(e.target)
     const key = f.get('key').trim()
-    const mdl = f.get('model').trim() || DEFAULT_MODEL
+    const mdl = knownModel(f.get('model'))
     setApiKey(key); setModel(mdl)
     save('gemini_api_key', key)
     save('gemini_model', mdl)
@@ -1332,14 +1430,12 @@ export default function App() {
               API key
               <input name="key" type="password" autoComplete="off" defaultValue={apiKey} placeholder="Paste your key" />
             </label>
-            <label>
-              Model
-              <input name="model" type="text" defaultValue={model} />
-            </label>
+            <ModelSelect defaultValue={model} />
             <p className="hint">
               Get a free key at <a href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer">Google AI Studio</a>.
-              Your key is stored locally in this browser (localStorage) and sent directly to Google, not to our server.
-              Scripts running on this site can read localStorage, so don't enter a key you wouldn't trust this site to handle.
+              Your chats and API key are saved in this browser, not on our server, so clearing site data deletes them.
+              Messages and attached images are sent directly to Google to generate replies.
+              Scripts running on this site can read your saved data, so only enter a key you trust this site with.
             </p>
             <div className="row">
               <button type="button" className="ghost" onClick={() => setShowSettings(false)}>Cancel</button>
