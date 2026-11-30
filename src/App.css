@@ -233,6 +233,94 @@ button.iconbtn.plus:hover:not(:disabled) {
   margin-left: 12px;
 }
 
+/* Thinking summaries */
+.thought-process {
+  align-self: flex-start;
+  max-width: 100%;
+  margin: 0 4px 2px;
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
+.thought-process summary {
+  display: flex;
+  align-items: center;
+  width: fit-content;
+  max-width: 100%;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--green) 10%, transparent);
+  color: var(--green);
+  font-weight: 800;
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+}
+
+.thought-process summary::-webkit-details-marker { display: none; }
+.thought-process summary::after {
+  content: '⌄';
+  margin-left: 8px;
+  transition: transform 0.15s ease;
+}
+.thought-process[open] summary::after { transform: rotate(180deg); }
+
+.thought-content {
+  max-width: 100%;
+  margin-top: 7px;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--green) 22%, transparent);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--green-soft) 65%, var(--card));
+  color: var(--muted);
+  line-height: 1.45;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.toggle-field {
+  display: flex !important;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px !important;
+  cursor: pointer;
+}
+
+.modal .toggle-field input[type="checkbox"] {
+  appearance: none;
+  position: relative;
+  flex: 0 0 44px;
+  width: 44px;
+  height: 26px;
+  min-height: 26px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: var(--muted);
+  cursor: pointer;
+}
+
+.modal .toggle-field input[type="checkbox"]::before {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform 0.16s ease;
+}
+
+.modal .toggle-field input[type="checkbox"]:checked { background: var(--green); }
+.modal .toggle-field input[type="checkbox"]:checked::before { transform: translateX(18px); }
+.modal .toggle-field input[type="checkbox"]:focus-visible {
+  outline: 3px solid var(--pink);
+  outline-offset: 3px;
+  box-shadow: none;
+}
+
 /* Act 3 accents */
 .app.act3 .top h1 { color: var(--pink); }
 
