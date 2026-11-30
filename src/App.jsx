@@ -380,7 +380,7 @@ function renderThoughts(text) {
     })
 
   return clean.split(/\n[ \t]*\n+/).map((paragraph, i) => (
-    <p key={i}>{renderInline(paragraph)}</p>
+    <p className="thought-paragraph" key={i}>{renderInline(paragraph)}</p>
   ))
 }
 
@@ -1390,7 +1390,12 @@ export default function App() {
               {m.hadImage && !m.image && !m.imgId && <span className="imgnote">[image not kept after reload]</span>}
               {!isUser && !isEditing && m.thoughts?.trim() && (
                 <details className={`thought-process${isThinking ? ' is-thinking' : ''}`}>
-                  <summary>{isThinking ? 'Thinking...' : 'Thought process'}</summary>
+                  <summary>
+                    {isThinking ? 'Thinking...' : 'Thought process'}
+                    <span className="thought-chevron" aria-hidden="true">
+                      <Ico size={14} sw={2.2}><path d="m6 9 6 6 6-6" /></Ico>
+                    </span>
+                  </summary>
                   <div className="thought-content">{renderThoughts(m.thoughts)}</div>
                 </details>
               )}
