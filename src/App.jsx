@@ -195,7 +195,8 @@ const sanitizeMessages = (raw) => {
     .map((m) => {
       const actions = Array.isArray(m.actions) ? m.actions.filter((a) => ACTION_NAMES.includes(a)) : []
       const out = { role: m.role, text: m.text }
-      if (typeof m.thoughts === 'string' && m.thoughts.trim()) out.thoughts = m.thoughts
+      const thoughts = typeof m.thoughts === 'string' ? m.thoughts.trim() : ''
+      if (thoughts) out.thoughts = thoughts
       if (Number.isFinite(m.at)) out.at = m.at
       if (actions.length) out.actions = actions
       if (isImageData(m.image)) {
@@ -361,6 +362,26 @@ function renderRP(text, streaming = false) {
   }
   if (rest) out.push(rest)
   return out
+}
+
+function renderThoughts(text) {
+  const clean = typeof text === 'string' ? text.trim().replace(/\r\n?/g, '\n') : ''
+  if (!clean) return null
+
+  const renderInline = (value) =>
+    value.split(/(\*\*[^*\n]+?\*\*|\*[^*\n]+?\*)/g).map((part, i) => {
+      if (part.startsWith('**') && part.endsWith('**')) {
+        return <strong key={i}>{part.slice(2, -2)}</strong>
+      }
+      if (part.startsWith('*') && part.endsWith('*')) {
+        return <em key={i}>{part.slice(1, -1)}</em>
+      }
+      return part
+    })
+
+  return clean.split(/\n[ \t]*\n+/).map((paragraph, i) => (
+    <p key={i}>{renderInline(paragraph)}</p>
+  ))
 }
 
 function buildContents(history) {
@@ -1055,7 +1076,7 @@ export default function App() {
       const text = cleanText(reply) || '...'
       const at = Date.now()
       const assistantMessage = { role: 'monika', text, at }
-      if (partialThoughts.trim()) assistantMessage.thoughts = partialThoughts
+      if (partialThoughts.trim()) assistantMessage.thoughts = partialThoughts.trim()
       if (actions.length) assistantMessage.actions = actions
       setMessages(trim([...history, assistantMessage]))
       runActions(actions)
@@ -1070,7 +1091,7 @@ export default function App() {
         // Stop button: keep whatever she had already written.
         if (ctrl.userStopped) {
           const stoppedMessage = { role: 'monika', text: partial, at: Date.now() }
-          if (partialThoughts.trim()) stoppedMessage.thoughts = partialThoughts
+          if (partialThoughts.trim()) stoppedMessage.thoughts = partialThoughts.trim()
           setMessages(partial.trim() || partialThoughts.trim() ? [...history, stoppedMessage] : history)
         }
       }
@@ -1356,6 +1377,7 @@ export default function App() {
           const isUser = m.role === 'user'
           const isStreaming = loading && i === messages.length - 1 && !isUser
           const isEditing = editing?.index === i
+          const isThinking = isStreaming && !m.text?.trim()
           const hasContent = !!(m.text || m.thoughts?.trim() || m.image || m.hadImage || m.imgId)
           return (
             <div key={i} className={`msg ${m.role}${isEditing ? ' editing' : ''}${isStreaming && !hasContent ? ' waiting' : ''}`}>
@@ -1367,9 +1389,9 @@ export default function App() {
               )}
               {m.hadImage && !m.image && !m.imgId && <span className="imgnote">[image not kept after reload]</span>}
               {!isUser && !isEditing && m.thoughts?.trim() && (
-                <details className="thought-process">
-                  <summary>{isStreaming ? 'Thinking...' : 'Thought process'}</summary>
-                  <div className="thought-content">{m.thoughts}</div>
+                <details className={`thought-process${isThinking ? ' is-thinking' : ''}`}>
+                  <summary>{isThinking ? 'Thinking...' : 'Thought process'}</summary>
+                  <div className="thought-content">{renderThoughts(m.thoughts)}</div>
                 </details>
               )}
               {isEditing ? (
