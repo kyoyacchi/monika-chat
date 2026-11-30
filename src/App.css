@@ -244,8 +244,9 @@ button.iconbtn.plus:hover:not(:disabled) {
 }
 
 .thought-process summary {
-  display: flex;
+  display: inline-flex;
   align-items: center;
+  gap: 7px;
   width: fit-content;
   max-width: 100%;
   padding: 4px 9px;
@@ -262,13 +263,15 @@ button.iconbtn.plus:hover:not(:disabled) {
 }
 
 .thought-process summary::-webkit-details-marker { display: none; }
-.thought-process summary::after {
-  content: '⌄';
-  margin-left: 8px;
+
+.thought-chevron {
+  display: inline-flex;
+  align-items: center;
   color: color-mix(in srgb, var(--green) 72%, var(--muted));
   transition: transform 0.15s ease;
 }
-.thought-process[open] summary::after { transform: rotate(180deg); }
+
+.thought-process[open] .thought-chevron { transform: rotate(180deg); }
 
 .thought-process summary:hover {
   border-color: rgba(145, 195, 158, 0.42);
@@ -280,7 +283,7 @@ button.iconbtn.plus:hover:not(:disabled) {
   width: 6px;
   height: 6px;
   flex: 0 0 6px;
-  margin-right: 7px;
+  margin-right: 1px;
   border-radius: 50%;
   background: var(--green);
   animation: thought-pulse 1.25s ease-in-out infinite;
@@ -292,10 +295,12 @@ button.iconbtn.plus:hover:not(:disabled) {
 }
 
 .thought-content {
+  display: grid;
+  gap: 6px;
   width: fit-content;
   max-width: 100%;
   margin-top: 6px;
-  padding: 9px 12px;
+  padding: 10px 12px;
   border: 1px solid rgba(145, 195, 158, 0.28);
   border-radius: 15px;
   border-top-left-radius: 5px;
@@ -304,14 +309,17 @@ button.iconbtn.plus:hover:not(:disabled) {
   font-size: 12.5px;
   line-height: 1.5;
   overflow-wrap: anywhere;
+  box-sizing: border-box;
 }
 
-.thought-content p {
-  margin: 0 0 7px;
+/* Explicitly beat .msg p and .msg.monika p so thoughts never inherit
+   the pink message-bubble card styling. */
+.msg.monika .thought-content .thought-paragraph {
+  margin: 0;
   padding: 0;
   border: 0;
   border-radius: 0;
-  background: none;
+  background: transparent;
   box-shadow: none;
   color: inherit;
   font-size: inherit;
@@ -319,7 +327,6 @@ button.iconbtn.plus:hover:not(:disabled) {
   white-space: pre-wrap;
 }
 
-.thought-content p:last-child { margin-bottom: 0; }
 .thought-content strong { color: rgba(245, 250, 246, 0.96); font-weight: 750; }
 .thought-content em { font-style: italic; color: rgba(229, 241, 232, 0.9); }
 
