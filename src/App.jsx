@@ -1,15 +1,25 @@
 import { useEffect, useRef, useState } from 'react'
 import { delMany, getMany, keys, set } from 'idb-keyval'
 
+// Each model accepts a different set of thinking levels. "recommended" is what the app sends
+// until the user picks another one: the lightest level, since chat replies are short.
+const FLASH_LITE_THINKING = { levels: ['minimal', 'low', 'medium', 'high'], recommended: 'minimal' }
 const MODELS = [
-  { id: 'gemini-3.5-flash-lite', name: 'Gemini 3.5 Flash Lite', icon: 'crown', iconLabel: 'Default' },
-  { id: 'gemini-3.1-flash-lite', name: 'Gemini 3.1 Flash Lite' },
-  { id: 'gemini-4-hydrogen', name: 'Gemini 4 Hydrogen', icon: 'hourglass', iconLabel: 'Hourglass' },
-  { id: 'gemini-3.8-flash', name: 'Gemini 3.8 Flash', icon: 'hourglass', iconLabel: 'Hourglass' },
+  { id: 'gemini-3.5-flash-lite', name: 'Gemini 3.5 Flash Lite', icon: 'crown', iconLabel: 'Default', thinking: FLASH_LITE_THINKING },
+  { id: 'gemini-3.1-flash-lite', name: 'Gemini 3.1 Flash Lite', thinking: FLASH_LITE_THINKING },
+  { id: 'gemini-4-hydrogen', name: 'Gemini 4 Hydrogen', icon: 'hourglass', iconLabel: 'Hourglass', thinking: { levels: ['low', 'medium', 'high', 'xhigh'], recommended: 'low' } },
+  { id: 'gemini-3.8-flash', name: 'Gemini 3.8 Flash', icon: 'hourglass', iconLabel: 'Hourglass', thinking: { levels: ['low', 'medium', 'high'], recommended: 'low' } },
 ]
+const LEVEL_NAMES = { minimal: 'Minimal', low: 'Low', medium: 'Medium', high: 'High', xhigh: 'Extra high' }
 const DEFAULT_MODEL = MODELS[0].id
 // A saved model that is no longer listed (typed in the old text field) falls back to the default.
 const knownModel = (id) => (MODELS.some((m) => m.id === id) ? id : DEFAULT_MODEL)
+const getModel = (id) => MODELS.find((m) => m.id === knownModel(id))
+// The saved level for this model, or its recommended one if nothing valid is saved.
+const thinkingLevelFor = (id, saved) => {
+  const { levels, recommended } = getModel(id).thinking
+  return levels.includes(saved?.[id]) ? saved[id] : recommended
+}
 const CHAT_KEY = 'monika_chat' // legacy single-chat key, migrated on first run
 const INDEX_KEY = 'monika_chats'
 const ACTIVE_KEY = 'monika_active_chat'
@@ -161,6 +171,15 @@ const load = (k, fallback = '') => {
 }
 const save = (k, v) => {
   try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k) } catch { /* ignore */ }
+}
+
+const loadThinking = () => {
+  try {
+    const saved = JSON.parse(load('gemini_thinking', '{}'))
+    return saved && typeof saved === 'object' ? saved : {}
+  } catch {
+    return {}
+  }
 }
 
 // Returns a clean message array, or null when nothing valid is in `raw`.
@@ -391,7 +410,7 @@ function timeContext(history) {
   return lines.join(' ')
 }
 
-async function streamGemini({ apiKey, model, history, signal, onText }) {
+async function streamGemini({ apiKey, model, thinkingLevel, history, signal, onText }) {
   let res
   try {
     res = await fetch(
@@ -407,6 +426,7 @@ async function streamGemini({ apiKey, model, history, signal, onText }) {
             temperature: 1,
             topP: 0.95,
             maxOutputTokens: MAX_OUTPUT_TOKENS,
+            thinkingConfig: { thinkingLevel },
           },
           contents: [
             { role: 'user', parts: [{ text: OPENER }] },
@@ -470,7 +490,7 @@ async function streamGemini({ apiKey, model, history, signal, onText }) {
     if (finishReason === 'MAX_TOKENS') {
       throw new Error(
         thoughtTokens
-          ? `Gemini used ${thoughtTokens} of its ${MAX_OUTPUT_TOKENS} tokens thinking and had none left to reply. Try again.`
+          ? `Gemini used ${thoughtTokens} of its ${MAX_OUTPUT_TOKENS} tokens thinking and had none left to reply. Try again or lower the thinking effort.`
           : 'Gemini ran out of tokens before replying. Try again.'
       )
     }
@@ -518,38 +538,37 @@ const CrownIcon = () => <Ico size={17}><path d="m3 7 4.5 4L12 4l4.5 7L21 7l-2 11
 const HourglassIcon = () => <Ico size={17}><path d="M6 3h12M6 21h12" /><path d="M7 3v3c0 3 5 4 5 6s-5 3-5 6v3" /><path d="M17 3v3c0 3-5 4-5 6s5 3 5 6v3" /></Ico>
 const MODEL_ICONS = { crown: CrownIcon, hourglass: HourglassIcon }
 
-function ModelOption({ model }) {
-  const Icon = MODEL_ICONS[model.icon]
+function OptionLabel({ option }) {
+  const Icon = MODEL_ICONS[option.icon]
   return (
     <>
-      <span className="model-name">{model.name}</span>
+      <span>{option.name}</span>
       {Icon && (
-        <span className={`model-icon ${model.icon}`} role="img" aria-label={model.iconLabel}>
+        <span className={`model-icon ${option.icon}`} role="img" aria-label={option.iconLabel}>
           <Icon />
         </span>
       )}
+      {option.tag && <span className="option-tag">{option.tag}</span>}
     </>
   )
 }
 
 // A native <select> can't show SVG icons, so this is a small custom listbox.
-// The hidden input hands the value to the settings form.
-function ModelSelect({ defaultValue }) {
-  const [value, setValue] = useState(() => knownModel(defaultValue))
+function Select({ name, label, options, value, onChange }) {
   const [open, setOpen] = useState(false)
   const [active, setActive] = useState(0)
   const btnRef = useRef(null)
-  const selected = MODELS.findIndex((m) => m.id === value)
+  const selected = Math.max(0, options.findIndex((o) => o.id === value))
 
   const openList = () => { setActive(selected); setOpen(true) }
-  const choose = (i) => { setValue(MODELS[i].id); setOpen(false) }
+  const choose = (i) => { onChange(options[i].id); setOpen(false) }
 
   const onKeyDown = (e) => {
     if (!open) {
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); openList() }
       return
     }
-    const last = MODELS.length - 1
+    const last = options.length - 1
     if (e.key === 'Escape') {
       e.stopPropagation() // close only the list, not the whole dialog
       setOpen(false)
@@ -563,9 +582,8 @@ function ModelSelect({ defaultValue }) {
 
   return (
     <div className="field">
-      <span id="model-label">Model</span>
+      <span id={`${name}-label`}>{label}</span>
       <div className="select">
-        <input type="hidden" name="model" value={value} />
         <button
           ref={btnRef}
           type="button"
@@ -573,34 +591,63 @@ function ModelSelect({ defaultValue }) {
           role="combobox"
           aria-haspopup="listbox"
           aria-expanded={open}
-          aria-controls="model-list"
-          aria-labelledby="model-label"
-          aria-activedescendant={open ? `model-opt-${active}` : undefined}
+          aria-controls={`${name}-list`}
+          aria-labelledby={`${name}-label`}
+          aria-activedescendant={open ? `${name}-opt-${active}` : undefined}
           onClick={() => (open ? setOpen(false) : openList())}
           onBlur={() => setOpen(false)}
           onKeyDown={onKeyDown}
         >
-          <ModelOption model={MODELS[selected]} />
+          <OptionLabel option={options[selected]} />
           <span className="chev" aria-hidden="true"><Ico size={18}><path d="m6 9 6 6 6-6" /></Ico></span>
         </button>
-        <ul id="model-list" className="select-list" role="listbox" aria-labelledby="model-label" hidden={!open}>
-          {MODELS.map((m, i) => (
+        <ul id={`${name}-list`} className="select-list" role="listbox" aria-labelledby={`${name}-label`} hidden={!open}>
+          {options.map((o, i) => (
             <li
-              key={m.id}
-              id={`model-opt-${i}`}
+              key={o.id}
+              id={`${name}-opt-${i}`}
               role="option"
-              aria-selected={m.id === value}
+              aria-selected={o.id === value}
               className={i === active ? 'active' : ''}
               onMouseDown={(e) => e.preventDefault()}
               onMouseEnter={() => setActive(i)}
               onClick={() => { choose(i); btnRef.current?.focus() }}
             >
-              <ModelOption model={m} />
+              <OptionLabel option={o} />
             </li>
           ))}
         </ul>
       </div>
     </div>
+  )
+}
+
+// Drafts live here until Save; the hidden inputs hand them to the settings form.
+// The thinking level is remembered separately for each model.
+function ModelFields({ defaultModel, defaultLevels }) {
+  const [modelId, setModelId] = useState(() => knownModel(defaultModel))
+  const [levels, setLevels] = useState(defaultLevels)
+  const { thinking } = getModel(modelId)
+  const level = thinkingLevelFor(modelId, levels)
+
+  return (
+    <>
+      <input type="hidden" name="model" value={modelId} />
+      <input type="hidden" name="thinking" value={JSON.stringify(levels)} />
+      <Select name="model" label="Model" options={MODELS} value={modelId} onChange={setModelId} />
+      <Select
+        name="thinking"
+        label="Thinking effort"
+        options={thinking.levels.map((id) => ({
+          id,
+          name: LEVEL_NAMES[id],
+          tag: id === thinking.recommended ? 'Recommended' : '',
+        }))}
+        value={level}
+        onChange={(id) => setLevels((prev) => ({ ...prev, [modelId]: id }))}
+      />
+      <p className="hint">Higher effort means slower replies and uses more of your quota.</p>
+    </>
   )
 }
 
@@ -622,6 +669,7 @@ const readComposer = (el) => el.innerText.replace(/\u00a0/g, ' ').replace(/\n$/,
 export default function App() {
   const [apiKey, setApiKey] = useState(() => load('gemini_api_key'))
   const [model, setModel] = useState(() => knownModel(load('gemini_model', DEFAULT_MODEL)))
+  const [thinkingLevels, setThinkingLevels] = useState(loadThinking)
   const [showSettings, setShowSettings] = useState(false)
   const [boot] = useState(initChats)
   const [messages, setMessages] = useState(boot.messages)
@@ -973,6 +1021,7 @@ export default function App() {
       const reply = await streamGemini({
         apiKey,
         model,
+        thinkingLevel: thinkingLevelFor(model, thinkingLevels),
         history,
         signal: ctrl.signal,
         onText: (t) => {
@@ -1233,7 +1282,9 @@ export default function App() {
     const f = new FormData(e.target)
     const key = f.get('key').trim()
     const mdl = knownModel(f.get('model'))
-    setApiKey(key); setModel(mdl)
+    const levels = JSON.parse(f.get('thinking'))
+    setApiKey(key); setModel(mdl); setThinkingLevels(levels)
+    save('gemini_thinking', JSON.stringify(levels))
     save('gemini_api_key', key)
     save('gemini_model', mdl)
     setShowSettings(false)
@@ -1430,7 +1481,7 @@ export default function App() {
               API key
               <input name="key" type="password" autoComplete="off" defaultValue={apiKey} placeholder="Paste your key" />
             </label>
-            <ModelSelect defaultValue={model} />
+            <ModelFields defaultModel={model} defaultLevels={thinkingLevels} />
             <p className="hint">
               Get a free key at <a href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer">Google AI Studio</a>.
               Your chats and API key are saved in this browser, not on our server, so clearing site data deletes them.

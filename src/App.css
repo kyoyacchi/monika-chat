@@ -662,7 +662,8 @@ button.ghost:hover:not(:disabled) {
   z-index: 40;
   background: rgba(40, 20, 30, 0.55);
   display: grid;
-  place-items: center;
+  place-items: safe center;
+  overflow-y: auto; /* the settings dialog is taller than a landscape phone */
   padding: 16px;
   backdrop-filter: blur(3px);
 }
@@ -751,6 +752,17 @@ button.ghost:hover:not(:disabled) {
 .select-list li[aria-selected="true"] { color: var(--green); font-weight: 800; }
 
 .model-icon { display: flex; }
+
+.option-tag {
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: var(--green);
+  background: var(--green-soft);
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+
+.select-list li.active .option-tag { background: var(--card); }
 .model-icon.crown { color: #d99a06; }
 .model-icon.hourglass { color: var(--muted); }
 
