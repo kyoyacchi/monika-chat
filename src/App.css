@@ -215,6 +215,10 @@ button.iconbtn.plus:hover:not(:disabled) {
   border-top-left-radius: 5px;
 }
 
+/* Keeps short bubbles (and the typing dots) wider than the name tag, so the tag
+   ends before the rounded top-right corner starts. */
+.msg.monika > p { min-width: 108px; }
+
 .msg.user p {
   background: var(--pink);
   color: #fff;
@@ -362,8 +366,6 @@ button.iconbtn.plus:hover:not(:disabled) {
 .app.act3 .name { background: var(--pink); }
 
 /* Typing indicator */
-.msg.waiting { align-items: stretch; }
-
 .msg p.typing {
   display: flex;
   align-items: center;
