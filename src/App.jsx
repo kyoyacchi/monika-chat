@@ -696,6 +696,77 @@ function IconBtn({ label, onClick, disabled, children }) {
 const isTouchKeyboard = () =>
   typeof window !== 'undefined' && !!window.matchMedia?.('(hover: none) and (pointer: coarse)').matches
 
+// Resolves to false when neither the Clipboard API nor the fallback worked.
+const writeClipboard = async (text) => {
+  let ok = false
+  try {
+    await navigator.clipboard.writeText(text)
+    ok = true
+  } catch {
+    const ta = document.createElement('textarea')
+    ta.value = text
+    ta.setAttribute('readonly', '')
+    ta.style.position = 'fixed'
+    ta.style.opacity = '0'
+    document.body.appendChild(ta)
+    ta.select()
+    try { ok = document.execCommand('copy') } catch { /* ignore */ }
+    ta.remove()
+  }
+  return ok
+}
+
+// The key stays a draft until Save. Copy and clear only show once there is something in the field.
+function ApiKeyField({ defaultValue }) {
+  const [value, setValue] = useState(defaultValue)
+  const [status, setStatus] = useState('') // '' | 'copied' | 'failed'
+  const inputRef = useRef(null)
+  const timer = useRef(null)
+  useEffect(() => () => clearTimeout(timer.current), [])
+
+  const showStatus = (next) => {
+    clearTimeout(timer.current)
+    setStatus(next)
+    if (next) timer.current = setTimeout(() => setStatus(''), 1500)
+  }
+  const copy = async () => showStatus((await writeClipboard(value.trim())) ? 'copied' : 'failed')
+  const clear = () => {
+    setValue('')
+    showStatus('')
+    inputRef.current?.focus()
+  }
+  const copyLabel = status === 'copied' ? 'Copied' : status === 'failed' ? "Couldn't copy" : 'Copy API key'
+
+  return (
+    <div className="field">
+      <label htmlFor="api-key">API key</label>
+      <div className={`keyfield${value ? ' filled' : ''}`}>
+        <input
+          ref={inputRef}
+          id="api-key"
+          name="key"
+          type="password"
+          autoComplete="off"
+          value={value}
+          onChange={(e) => { setValue(e.target.value); showStatus('') }}
+          placeholder="Paste your key"
+        />
+        {value && (
+          <div className="keyfield-actions">
+            <IconBtn label={copyLabel} onClick={copy}>
+              {status === 'copied' ? <CheckIcon /> : <CopyIcon />}
+            </IconBtn>
+            <IconBtn label="Clear API key" onClick={clear}>
+              <CloseIcon />
+            </IconBtn>
+          </div>
+        )}
+      </div>
+      {status === 'failed' && <p className="hint" role="alert">Couldn't copy to the clipboard.</p>}
+    </div>
+  )
+}
+
 // Same breakpoint as the bottom sheet styles in App.css.
 const isSheetLayout = () =>
   typeof window !== 'undefined' && !!window.matchMedia?.('(max-width: 520px)').matches
@@ -713,6 +784,7 @@ function SheetHandle({ sheetRef, onClose }) {
     e.currentTarget.setPointerCapture(e.pointerId)
     sheet.style.animation = 'none'
     sheet.style.transition = 'none'
+    e.currentTarget.classList.add('grabbed')
     drag.current = { id: e.pointerId, startY: e.clientY, y: e.clientY, t: e.timeStamp, velocity: 0 }
   }
 
@@ -730,6 +802,7 @@ function SheetHandle({ sheetRef, onClose }) {
     const d = drag.current
     if (!d || d.id !== e.pointerId) return
     drag.current = null
+    e.currentTarget.classList.remove('grabbed')
     const sheet = sheetRef.current
     const distance = Math.max(0, e.clientY - d.startY)
     // A finger that rested before lifting isn't a flick.
@@ -1241,21 +1314,7 @@ export default function App() {
   }
 
   const copyMessage = async (index, text) => {
-    let ok = false
-    try {
-      await navigator.clipboard.writeText(text)
-      ok = true
-    } catch {
-      const ta = document.createElement('textarea')
-      ta.value = text
-      ta.setAttribute('readonly', '')
-      ta.style.position = 'fixed'
-      ta.style.opacity = '0'
-      document.body.appendChild(ta)
-      ta.select()
-      try { ok = document.execCommand('copy') } catch { /* ignore */ }
-      ta.remove()
-    }
+    const ok = await writeClipboard(text)
     if (!ok) { setError("Couldn't copy to the clipboard."); return }
     setCopied(index)
     clearTimeout(copyTimer.current)
@@ -1608,10 +1667,7 @@ export default function App() {
           >
             <SheetHandle sheetRef={modalRef} onClose={() => setShowSettings(false)} />
             <h2 id="settings-title">Gemini settings</h2>
-            <label>
-              API key
-              <input name="key" type="password" autoComplete="off" defaultValue={apiKey} placeholder="Paste your key" />
-            </label>
+            <ApiKeyField defaultValue={apiKey} />
             <ModelFields defaultModel={model} defaultLevels={thinkingLevels} />
             <label className="toggle-field">
               <span>Show Thinking Process</span>
