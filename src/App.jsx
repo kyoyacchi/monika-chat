@@ -696,6 +696,139 @@ function IconBtn({ label, onClick, disabled, children }) {
 const isTouchKeyboard = () =>
   typeof window !== 'undefined' && !!window.matchMedia?.('(hover: none) and (pointer: coarse)').matches
 
+// Resolves to false when neither the Clipboard API nor the fallback worked.
+const writeClipboard = async (text) => {
+  let ok = false
+  try {
+    await navigator.clipboard.writeText(text)
+    ok = true
+  } catch {
+    const ta = document.createElement('textarea')
+    ta.value = text
+    ta.setAttribute('readonly', '')
+    ta.style.position = 'fixed'
+    ta.style.opacity = '0'
+    document.body.appendChild(ta)
+    ta.select()
+    try { ok = document.execCommand('copy') } catch { /* ignore */ }
+    ta.remove()
+  }
+  return ok
+}
+
+// The key stays a draft until Save. Copy and clear only show once there is something in the field.
+function ApiKeyField({ defaultValue }) {
+  const [value, setValue] = useState(defaultValue)
+  const [status, setStatus] = useState('') // '' | 'copied' | 'failed'
+  const inputRef = useRef(null)
+  const timer = useRef(null)
+  useEffect(() => () => clearTimeout(timer.current), [])
+
+  const showStatus = (next) => {
+    clearTimeout(timer.current)
+    setStatus(next)
+    if (next) timer.current = setTimeout(() => setStatus(''), 1500)
+  }
+  const copy = async () => showStatus((await writeClipboard(value.trim())) ? 'copied' : 'failed')
+  const clear = () => {
+    setValue('')
+    showStatus('')
+    inputRef.current?.focus()
+  }
+  const copyLabel = status === 'copied' ? 'Copied' : status === 'failed' ? "Couldn't copy" : 'Copy API key'
+
+  return (
+    <div className="field">
+      <label htmlFor="api-key">API key</label>
+      <div className={`keyfield${value ? ' filled' : ''}`}>
+        <input
+          ref={inputRef}
+          id="api-key"
+          name="key"
+          type="password"
+          autoComplete="off"
+          value={value}
+          onChange={(e) => { setValue(e.target.value); showStatus('') }}
+          placeholder="Paste your key"
+        />
+        {value && (
+          <div className="keyfield-actions">
+            <IconBtn label={copyLabel} onClick={copy}>
+              {status === 'copied' ? <CheckIcon /> : <CopyIcon />}
+            </IconBtn>
+            <IconBtn label="Clear API key" onClick={clear}>
+              <CloseIcon />
+            </IconBtn>
+          </div>
+        )}
+      </div>
+      {status === 'failed' && <p className="hint" role="alert">Couldn't copy to the clipboard.</p>}
+    </div>
+  )
+}
+
+// Same breakpoint as the bottom sheet styles in App.css.
+const isSheetLayout = () =>
+  typeof window !== 'undefined' && !!window.matchMedia?.('(max-width: 520px)').matches
+
+// Grab bar of the mobile bottom sheet. Dragging it moves the sheet; a long pull or a quick flick closes it.
+// Styles are written straight to the DOM so dragging doesn't re-render the form.
+function SheetHandle({ sheetRef, onClose }) {
+  const drag = useRef(null) // { id, startY, y, t, velocity } while a finger is on the handle
+  const closeTimer = useRef(null)
+  useEffect(() => () => clearTimeout(closeTimer.current), [])
+
+  const onPointerDown = (e) => {
+    const sheet = sheetRef.current
+    if (!sheet || drag.current || !e.isPrimary || e.button !== 0 || closeTimer.current) return
+    e.currentTarget.setPointerCapture(e.pointerId)
+    sheet.style.animation = 'none'
+    sheet.style.transition = 'none'
+    e.currentTarget.classList.add('grabbed')
+    drag.current = { id: e.pointerId, startY: e.clientY, y: e.clientY, t: e.timeStamp, velocity: 0 }
+  }
+
+  const onPointerMove = (e) => {
+    const d = drag.current
+    if (!d || d.id !== e.pointerId) return
+    const dt = e.timeStamp - d.t
+    if (dt > 0) d.velocity = (e.clientY - d.y) / dt
+    d.y = e.clientY
+    d.t = e.timeStamp
+    sheetRef.current.style.transform = `translateY(${Math.max(0, e.clientY - d.startY)}px)`
+  }
+
+  const finish = (e) => {
+    const d = drag.current
+    if (!d || d.id !== e.pointerId) return
+    drag.current = null
+    e.currentTarget.classList.remove('grabbed')
+    const sheet = sheetRef.current
+    const distance = Math.max(0, e.clientY - d.startY)
+    // A finger that rested before lifting isn't a flick.
+    const flicked = e.timeStamp - d.t < 100 && d.velocity > 0.5 && distance > 24
+    const close = e.type === 'pointerup' && (flicked || distance > Math.min(160, sheet.offsetHeight / 3))
+    sheet.style.transition = ''
+    sheet.style.transform = close ? 'translateY(100%)' : ''
+    if (!close) return
+    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    closeTimer.current = setTimeout(onClose, reduced ? 0 : 220)
+  }
+
+  return (
+    <div
+      className="sheet-handle"
+      aria-hidden="true"
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={finish}
+      onPointerCancel={finish}
+    >
+      <span />
+    </div>
+  )
+}
+
 // Text of the contenteditable composer, minus the stray trailing newline browsers add.
 const readComposer = (el) => el.innerText.replace(/\u00a0/g, ' ').replace(/\n$/, '')
 
@@ -916,10 +1049,12 @@ export default function App() {
   }, [])
 
   // Settings dialog: focus the first field, give focus back on close.
+  // On the bottom sheet, focus the sheet itself so the keyboard doesn't pop up over it.
   useEffect(() => {
     if (!showSettings) return
     lastFocusRef.current = document.activeElement
-    modalRef.current?.querySelector('input, button')?.focus()
+    if (isSheetLayout()) modalRef.current?.focus()
+    else modalRef.current?.querySelector('input, button')?.focus()
     return () => lastFocusRef.current?.focus?.()
   }, [showSettings])
 
@@ -1010,7 +1145,7 @@ export default function App() {
     if (!items.length) return
     const first = items[0]
     const last = items[items.length - 1]
-    if (e.shiftKey && document.activeElement === first) {
+    if (e.shiftKey && (document.activeElement === first || document.activeElement === ref.current)) {
       e.preventDefault()
       last.focus()
     } else if (!e.shiftKey && document.activeElement === last) {
@@ -1179,21 +1314,7 @@ export default function App() {
   }
 
   const copyMessage = async (index, text) => {
-    let ok = false
-    try {
-      await navigator.clipboard.writeText(text)
-      ok = true
-    } catch {
-      const ta = document.createElement('textarea')
-      ta.value = text
-      ta.setAttribute('readonly', '')
-      ta.style.position = 'fixed'
-      ta.style.opacity = '0'
-      document.body.appendChild(ta)
-      ta.select()
-      try { ok = document.execCommand('copy') } catch { /* ignore */ }
-      ta.remove()
-    }
+    const ok = await writeClipboard(text)
     if (!ok) { setError("Couldn't copy to the clipboard."); return }
     setCopied(index)
     clearTimeout(copyTimer.current)
@@ -1378,7 +1499,10 @@ export default function App() {
           const isStreaming = loading && i === messages.length - 1 && !isUser
           const isEditing = editing?.index === i
           const isThinking = isStreaming && !m.text?.trim()
-          const hasContent = !!(m.text || m.thoughts?.trim() || m.image || m.hadImage || m.imgId)
+          const thoughts = showThinkingProcess && !isUser ? m.thoughts?.trim() : ''
+          const hasContent = !!(m.text || thoughts || m.image || m.hadImage || m.imgId)
+          // A reply stopped while still thinking has nothing to show once thoughts are hidden.
+          if (!hasContent && !isStreaming && !isEditing && !isUser) return null
           return (
             <div key={i} className={`msg ${m.role}${isEditing ? ' editing' : ''}${isStreaming && !hasContent ? ' waiting' : ''}`}>
               {!isUser && <span className="name">Monika</span>}
@@ -1388,7 +1512,7 @@ export default function App() {
                 </button>
               )}
               {m.hadImage && !m.image && !m.imgId && <span className="imgnote">[image not kept after reload]</span>}
-              {!isUser && !isEditing && m.thoughts?.trim() && (
+              {!isEditing && thoughts && (
                 <details className={`thought-process${isThinking ? ' is-thinking' : ''}`}>
                   <summary>
                     {isThinking ? 'Thinking...' : 'Thought process'}
@@ -1396,7 +1520,7 @@ export default function App() {
                       <Ico size={14} sw={2.2}><path d="m6 9 6 6 6-6" /></Ico>
                     </span>
                   </summary>
-                  <div className="thought-content">{renderThoughts(m.thoughts)}</div>
+                  <div className="thought-content">{renderThoughts(thoughts)}</div>
                 </details>
               )}
               {isEditing ? (
@@ -1529,10 +1653,11 @@ export default function App() {
       </footer>
 
       {showSettings && (
-        <div className="overlay" role="presentation" onClick={() => setShowSettings(false)}>
+        <div className="overlay sheet-overlay" role="presentation" onClick={() => setShowSettings(false)}>
           <form
             ref={modalRef}
-            className="modal"
+            className="modal sheet"
+            tabIndex={-1}
             role="dialog"
             aria-modal="true"
             aria-labelledby="settings-title"
@@ -1540,11 +1665,9 @@ export default function App() {
             onKeyDown={onModalKeyDown}
             onSubmit={saveSettings}
           >
+            <SheetHandle sheetRef={modalRef} onClose={() => setShowSettings(false)} />
             <h2 id="settings-title">Gemini settings</h2>
-            <label>
-              API key
-              <input name="key" type="password" autoComplete="off" defaultValue={apiKey} placeholder="Paste your key" />
-            </label>
+            <ApiKeyField defaultValue={apiKey} />
             <ModelFields defaultModel={model} defaultLevels={thinkingLevels} />
             <label className="toggle-field">
               <span>Show Thinking Process</span>
