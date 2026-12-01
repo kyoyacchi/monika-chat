@@ -950,6 +950,61 @@ button.ghost:hover:not(:disabled) {
   gap: 8px;
 }
 
+/* Settings bottom sheet (phones). The handle only exists in this layout. */
+.sheet-handle { display: none; }
+
+@media (max-width: 520px) {
+  .overlay.sheet-overlay {
+    place-items: end stretch;
+    padding: 0;
+    overflow: hidden;
+  }
+
+  .modal.sheet {
+    max-width: none;
+    max-height: 92vh;
+    max-height: 92dvh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 0 20px calc(20px + env(safe-area-inset-bottom));
+    border-radius: 24px 24px 0 0;
+    outline: none;
+    animation: sheet-up 0.26s ease;
+    transition: transform 0.22s ease;
+  }
+
+  .sheet-handle {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    display: grid;
+    place-items: center;
+    height: 36px;
+    margin: 0 -20px -9px;
+    background: var(--card);
+    cursor: grab;
+    touch-action: none; /* the drag belongs to the sheet, not to page scrolling */
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
+  .sheet-handle:active { cursor: grabbing; }
+
+  .sheet-handle span {
+    width: 42px;
+    height: 5px;
+    border-radius: 999px;
+    background: var(--muted);
+    opacity: 0.5;
+  }
+}
+
+@keyframes sheet-up { from { transform: translateY(100%); } to { transform: none; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .modal.sheet { animation: none; transition: none; }
+}
+
 /* Mobile refinements */
 @media (max-width: 520px) {
   .msg {
