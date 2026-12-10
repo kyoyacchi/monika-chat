@@ -377,8 +377,8 @@ button.iconbtn.plus:hover:not(:disabled) {
   min-width: 150px;
   padding: 14px 15px;
   border: 2px solid var(--green);
-  border-top-left-radius: 5px;
   border-radius: 18px;
+  border-top-left-radius: 5px;
   background: color-mix(in srgb, var(--card) 90%, transparent);
   box-shadow: var(--shadow);
 }
