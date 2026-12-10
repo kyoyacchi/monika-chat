@@ -186,6 +186,9 @@ button.iconbtn.plus:hover:not(:disabled) {
 }
 
 .msg {
+  /* Keep long conversations responsive by skipping off-screen message layout/paint. */
+  content-visibility: auto;
+  contain-intrinsic-size: auto 120px;
   max-width: 84%;
   line-height: 1.5;
   display: flex;
@@ -336,6 +339,7 @@ button.iconbtn.plus:hover:not(:disabled) {
 
 @media (prefers-reduced-motion: reduce) {
   .thought-process.is-thinking summary::before { animation: none; opacity: 0.8; }
+  .typing-skeleton span { animation: none; }
 }
 
 /* Act 3 accents */
@@ -364,6 +368,40 @@ button.iconbtn.plus:hover:not(:disabled) {
 }
 .app.act3 .msg.monika p { border-color: var(--pink); }
 .app.act3 .name { background: var(--pink); }
+
+/* Lightweight skeleton shown while Monika is preparing the first token. */
+.msg p.typing-skeleton {
+  display: grid;
+  gap: 8px;
+  width: min(220px, 62vw);
+  min-width: 150px;
+  padding: 14px 15px;
+  border: 2px solid var(--green);
+  border-top-left-radius: 5px;
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--card) 90%, transparent);
+  box-shadow: var(--shadow);
+}
+
+.typing-skeleton span {
+  display: block;
+  width: 100%;
+  height: 8px;
+  border-radius: 999px;
+  background: linear-gradient(90deg,
+    color-mix(in srgb, var(--green) 12%, var(--card)) 25%,
+    color-mix(in srgb, var(--green) 28%, var(--card)) 50%,
+    color-mix(in srgb, var(--green) 12%, var(--card)) 75%);
+  background-size: 200% 100%;
+  animation: skeleton-shimmer 1.4s ease-in-out infinite;
+}
+
+.typing-skeleton span:nth-child(2) { width: 82%; }
+.typing-skeleton span:nth-child(3) { width: 56%; }
+
+@keyframes skeleton-shimmer {
+  to { background-position: -200% 0; }
+}
 
 /* Typing indicator */
 .msg p.typing {
