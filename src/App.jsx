@@ -1547,7 +1547,7 @@ export default function App() {
                   </div>
                 </div>
               ) : isStreaming && !hasContent ? (
-                <p className="typing-skeleton" role="status" aria-label="Monika is typing">
+                <p className="typing" role="status" aria-label="Monika is typing">
                   <span /><span /><span />
                 </p>
               ) : (
