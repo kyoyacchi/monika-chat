@@ -630,6 +630,50 @@ button.iconbtn.x svg { width: 13px; height: 13px; }
 
 .msg.user .imgnote { text-align: right; }
 
+/* ——— Skeleton placeholders ——— */
+.sk-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.sk-bubble,
+.pic-skeleton {
+  border-radius: 16px;
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--pink) 10%, var(--card)) 25%,
+    color-mix(in srgb, var(--pink) 22%, var(--card)) 37%,
+    color-mix(in srgb, var(--pink) 10%, var(--card)) 63%
+  );
+  background-size: 400% 100%;
+  animation: sk-shimmer 1.3s ease infinite;
+}
+
+.sk-bubble.monika { align-self: flex-start; margin-left: 2px; }
+.sk-bubble.user { align-self: flex-end; margin-right: 2px; }
+
+/* Reserves the image's space while its pixels are read back from IndexedDB. */
+.pic-skeleton {
+  width: 220px;
+  max-width: 100%;
+  height: 160px;
+  margin-bottom: 4px;
+}
+
+.msg.user .pic-skeleton { margin-left: auto; }
+
+@keyframes sk-shimmer {
+  from { background-position: 100% 0; }
+  to { background-position: 0 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sk-bubble,
+  .pic-skeleton { animation: none; }
+}
+
+
 .disclaimer {
   margin: 7px 0 0;
   text-align: center;
