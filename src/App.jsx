@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { delMany, getMany, keys, set } from 'idb-keyval'
 
 // Each model accepts a different set of thinking levels. "recommended" is what the app sends
@@ -362,6 +362,24 @@ function renderRP(text, streaming = false) {
   }
   if (rest) out.push(rest)
   return out
+}
+
+// Memoised so settled messages are not re-parsed on every streamed token of the newest one.
+const RPText = memo(function RPText({ text, streaming }) {
+  return <>{renderRP(text, streaming)}</>
+})
+
+// Placeholder shown while the chat mounts and while a saved image is being read back from IndexedDB.
+function LogSkeleton() {
+  return (
+    <div className="sk-list" aria-hidden="true">
+      <div className="sk-bubble monika" style={{ width: '62%', height: 64 }} />
+      <div className="sk-bubble user" style={{ width: '38%', height: 42 }} />
+      <div className="sk-bubble monika" style={{ width: '74%', height: 88 }} />
+      <div className="sk-bubble user" style={{ width: '52%', height: 42 }} />
+      <div className="sk-bubble monika" style={{ width: '58%', height: 64 }} />
+    </div>
+  )
 }
 
 function renderThoughts(text) {
@@ -850,9 +868,11 @@ export default function App() {
   const [error, setError] = useState('')
   const [editing, setEditing] = useState(null) // { index, text } while a user message is being edited
   const [copied, setCopied] = useState(null) // index of the message that was just copied
-  const endRef = useRef(null)
   const logRef = useRef(null)
   const stickRef = useRef(true) // true while the log is scrolled (near) to the bottom
+  const [ready, setReady] = useState(false) // false while the first paint is only a skeleton
+  const lastLenRef = useRef(boot.messages.length)
+  const quietScrollRef = useRef(false) // next scroll event comes from our own jump: don't flash the header
   const taRef = useRef(null)
   const abortRef = useRef(null)
   const saveTimer = useRef(null)
@@ -910,19 +930,68 @@ export default function App() {
   const onLogScroll = (e) => {
     const el = e.currentTarget
     stickRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 120
+    if (quietScrollRef.current) {
+      quietScrollRef.current = false
+      return
+    }
     // Auto-hide header while scrolling; show again shortly after scrolling stops
     setHeaderHidden(true)
     clearTimeout(headerTimer.current)
     headerTimer.current = setTimeout(() => setHeaderHidden(false), 280)
   }
 
-  // Instant scroll while streaming (smooth fights the growing text), and none at all
-  // when the reader has scrolled up.
+  // Scroll the log itself. scrollIntoView() also scrolls every ancestor, which inside an
+  // iframe means the host page jumps too.
+  const scrollToEnd = (smooth = false) => {
+    const el = logRef.current
+    if (!el) return
+    const target = el.scrollHeight - el.clientHeight
+    if (Math.abs(el.scrollTop - target) < 1) return
+    if (smooth) {
+      el.scrollTo({ top: target, behavior: 'smooth' })
+    } else {
+      quietScrollRef.current = true
+      el.scrollTop = target
+    }
+  }
+
+  // First paint is only the skeleton; the real messages mount one frame later so a long
+  // chat can't block the initial render.
   useEffect(() => {
-    if (loading && !stickRef.current) return
-    endRef.current?.scrollIntoView({ behavior: loading || instantRef.current ? 'auto' : 'smooth' })
+    const id = requestAnimationFrame(() => setReady(true))
+    return () => cancelAnimationFrame(id)
+  }, [])
+
+  // Messages just mounted: jump to the bottom before the browser paints (no visible slide).
+  useLayoutEffect(() => {
+    if (ready) scrollToEnd()
+  }, [ready])
+
+  // Popup/iframe was display:none (0px tall) and has just been opened, or the viewport
+  // changed (mobile keyboard): keep the bottom in view without animating.
+  useEffect(() => {
+    const el = logRef.current
+    if (!el || typeof ResizeObserver === 'undefined') return
+    let h = el.clientHeight
+    const ro = new ResizeObserver(() => {
+      const nh = el.clientHeight
+      if (nh > 0 && (h === 0 || stickRef.current)) scrollToEnd()
+      h = nh
+    })
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
+
+  // Only a brand-new message may animate. Streaming tokens, images loading back in and chat
+  // switches jump instantly, and a reader who scrolled up is left alone.
+  useEffect(() => {
+    const grew = messages.length > lastLenRef.current
+    lastLenRef.current = messages.length
+    if (!ready) return
+    if (!stickRef.current && (loading || (!grew && !instantRef.current))) return
+    scrollToEnd(grew && !loading && !instantRef.current)
     instantRef.current = false
-  }, [messages, loading, error])
+  }, [messages, loading, error, ready])
 
   const flushChat = () => {
     clearTimeout(saveTimer.current)
@@ -1494,7 +1563,8 @@ export default function App() {
         aria-busy={loading}
         onScroll={onLogScroll}
       >
-        {messages.map((m, i) => {
+        {!ready && <LogSkeleton />}
+        {ready && messages.map((m, i) => {
           const isUser = m.role === 'user'
           const isStreaming = loading && i === messages.length - 1 && !isUser
           const isEditing = editing?.index === i
@@ -1511,6 +1581,7 @@ export default function App() {
                   <img className="pic" src={`data:${m.image.mime};base64,${m.image.data}`} alt="Attached by the user" />
                 </button>
               )}
+              {m.imgId && !m.image && <div className="pic-skeleton" aria-hidden="true" />}
               {m.hadImage && !m.image && !m.imgId && <span className="imgnote">[image not kept after reload]</span>}
               {!isEditing && thoughts && (
                 <details className={`thought-process${isThinking ? ' is-thinking' : ''}`}>
@@ -1553,7 +1624,7 @@ export default function App() {
               ) : (
                 hasContent && (
                   <>
-                    {m.text ? <p>{renderRP(m.text, isStreaming)}</p> : null}
+                    {m.text ? <p><RPText text={m.text} streaming={isStreaming} /></p> : null}
                     {(isUser || m.text) && (
                       <div className="msg-actions">
                         {!isUser && (
@@ -1592,7 +1663,6 @@ export default function App() {
             )}
           </div>
         )}
-        <div ref={endRef} />
       </main>
 
       <footer ref={barRef} className="composer-wrap">
