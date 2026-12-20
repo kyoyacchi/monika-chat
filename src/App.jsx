@@ -1727,7 +1727,10 @@ export default function App() {
             </button>
           )}
         </div>
-        <p className={`disclaimer${disclaimerHidden ? ' hidden' : ''}`}>This is an AI, all content is fictional and shouldn't be taken seriously.</p>
+        <p className={`disclaimer${disclaimerHidden ? ' hidden' : ''}`}>
+          <span className="disclaimer-text">This is an AI, all content is fictional and shouldn't be taken seriously.</span>
+          <span className="disclaimer-monika" aria-hidden={!disclaimerHidden}>Just Monika.</span>
+        </p>
       </footer>
 
       {showSettings && (
