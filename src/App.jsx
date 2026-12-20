@@ -8,6 +8,7 @@ const MODELS = [
   { id: 'gemini-3.5-flash-lite', name: 'Gemini 3.5 Flash Lite', icon: 'crown', iconLabel: 'Default', thinking: FLASH_LITE_THINKING },
   { id: 'gemini-3.1-flash-lite', name: 'Gemini 3.1 Flash Lite', thinking: FLASH_LITE_THINKING },
   { id: 'gemini-4-hydrogen', name: 'Gemini 4 Hydrogen', icon: 'hourglass', iconLabel: 'Hourglass', thinking: { levels: ['low', 'medium', 'high', 'xhigh'], recommended: 'low' } },
+  { id: 'gemini-helium', name: 'Gemini 4 Helium', thinking: { levels: ['low', 'medium', 'high', 'xhigh'], recommended: 'low' } },
   { id: 'gemini-3.8-flash', name: 'Gemini 3.8 Flash', icon: 'hourglass', iconLabel: 'Hourglass', thinking: { levels: ['low', 'medium', 'high'], recommended: 'low' } },
 ]
 const LEVEL_NAMES = { minimal: 'Minimal', low: 'Low', medium: 'Medium', high: 'High', xhigh: 'Extra high' }
