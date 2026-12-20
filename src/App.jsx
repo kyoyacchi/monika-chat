@@ -1226,7 +1226,10 @@ export default function App() {
   useEffect(() => {
     if (!dialogOpen) return
     dialogFocusRef.current = document.activeElement
-    dialogRef.current?.querySelector('button')?.focus() // Cancel is first, so it's the safe default
+    // Cancel is first, so it's the safe default. preventScroll keeps a long dialog opening at its top
+    // instead of scrolling down to the focused button.
+    dialogRef.current?.querySelector('button')?.focus({ preventScroll: true })
+    if (dialogRef.current) dialogRef.current.scrollTop = 0
     return () => dialogFocusRef.current?.focus?.()
   }, [dialogOpen])
   useEffect(() => () => { dialogResolve.current?.(false) }, [])
