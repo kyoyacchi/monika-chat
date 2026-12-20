@@ -684,7 +684,14 @@ button.iconbtn.x svg { width: 13px; height: 13px; }
   letter-spacing: 0.01em;
 }
 
-.disclaimer.hidden { opacity: 0; pointer-events: none; }
+.disclaimer { display: grid; }
+/* Both lines share one grid cell, so hiding the disclaimer swaps in "Just Monika." in the same spot. */
+.disclaimer-text,
+.disclaimer-monika { grid-area: 1 / 1; transition: opacity 0.45s ease; }
+.disclaimer-monika { opacity: 0; }
+.disclaimer.hidden { pointer-events: none; }
+.disclaimer.hidden .disclaimer-text { opacity: 0; }
+.disclaimer.hidden .disclaimer-monika { opacity: 1; }
 
 /* Badge next to title */
 .badge {
