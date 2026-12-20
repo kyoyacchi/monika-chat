@@ -1365,6 +1365,15 @@ button.lb-next { right: 10px; }
 button.dangerfill { background: #c0392b; color: #fff; }
 @media (prefers-reduced-motion: reduce) { .modal.confirm { animation: none; } }
 
+/* Long notices (like the first-save disclaimer): smaller type and tighter spacing so they fit a phone screen. */
+.modal.confirm.compact { padding: 18px; gap: 10px; max-height: 88dvh; }
+.modal.confirm.compact h2 { font-size: 1.1rem; }
+.modal.confirm.compact .confirm-msg { font-size: 0.82rem; line-height: 1.4; }
+.modal.confirm.compact .warn-list { gap: 5px; }
+.modal.confirm.compact .warn-list li { padding: 6px 10px 6px 24px; font-size: 0.78rem; font-weight: 600; line-height: 1.35; border-radius: 9px; }
+.modal.confirm.compact .warn-list li::before { left: 9px; width: 6px; height: 6px; margin-top: -3px; }
+.modal.confirm.compact .row button { min-height: 42px; font-size: 0.9rem; }
+
 /* Act 3 warning popup */
 .modal.warn {
   max-width: 340px;

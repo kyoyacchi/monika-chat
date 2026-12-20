@@ -38,6 +38,7 @@ const CONTENT_NOTICE = {
   confirmLabel: 'I understand.',
   info: true,
   required: true,
+  compact: true,
 }
 const CHAT_KEY = 'monika_chat' // legacy single-chat key, migrated on first run
 const INDEX_KEY = 'monika_chats'
@@ -1864,7 +1865,7 @@ export default function App() {
         <div className="overlay" role="presentation" onClick={() => { if (!dialog.required) answerConfirm(false) }}>
           <div
             ref={dialogRef}
-            className={`modal confirm${dialog.variant === 'act3' ? ' warn' : ''}`}
+            className={`modal confirm${dialog.variant === 'act3' ? ' warn' : ''}${dialog.compact ? ' compact' : ''}`}
             role="alertdialog"
             aria-modal="true"
             aria-labelledby="confirm-title"
