@@ -994,6 +994,8 @@ button.ghost:hover:not(:disabled) {
 .select-list li.active .option-tag { background: var(--card); }
 .model-icon.crown { color: #d99a06; }
 .model-icon.hourglass { color: var(--muted); }
+.model-icon.star { color: #d99a06; }
+.model-icon.leaf { color: #3f9b57; }
 
 .hint {
   margin: 0;
