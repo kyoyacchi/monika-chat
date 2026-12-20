@@ -8,7 +8,7 @@ const MODELS = [
   { id: 'gemini-3.5-flash-lite', name: 'Gemini 3.5 Flash Lite', icon: 'crown', iconLabel: 'Default', thinking: FLASH_LITE_THINKING },
   { id: 'gemini-3.1-flash-lite', name: 'Gemini 3.1 Flash Lite', thinking: FLASH_LITE_THINKING },
   { id: 'gemini-4-hydrogen', name: 'Gemini 4 Hydrogen', icon: 'hourglass', iconLabel: 'Hourglass', thinking: { levels: ['low', 'medium', 'high', 'xhigh'], recommended: 'low' } },
-  { id: 'gemini-helium', name: 'Gemini 4 Helium', thinking: { levels: ['low', 'medium', 'high', 'xhigh'], recommended: 'low' } },
+  { id: 'gemini-helium', name: 'Gemini 4 Helium', icon: ['star', 'leaf'], iconLabel: ['Star', 'Leaf'], thinking: { levels: ['low', 'medium', 'high', 'xhigh'], recommended: 'low' } },
   { id: 'gemini-3.8-flash', name: 'Gemini 3.8 Flash', icon: 'hourglass', iconLabel: 'Hourglass', thinking: { levels: ['low', 'medium', 'high'], recommended: 'low' } },
 ]
 const LEVEL_NAMES = { minimal: 'Minimal', low: 'Low', medium: 'Medium', high: 'High', xhigh: 'Extra high' }
@@ -588,18 +588,25 @@ const ChevronIcon = ({ dir }) => <Ico size={24}><path d={dir === 'left' ? 'm15 5
 
 const CrownIcon = () => <Ico size={17}><path d="m3 7 4.5 4L12 4l4.5 7L21 7l-2 11H5Z" /><path d="M5 21h14" /></Ico>
 const HourglassIcon = () => <Ico size={17}><path d="M6 3h12M6 21h12" /><path d="M7 3v3c0 3 5 4 5 6s-5 3-5 6v3" /><path d="M17 3v3c0 3-5 4-5 6s5 3 5 6v3" /></Ico>
-const MODEL_ICONS = { crown: CrownIcon, hourglass: HourglassIcon }
+const StarIcon = () => <Ico size={17}><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9Z" /></Ico>
+const LeafIcon = () => <Ico size={17}><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.5 19 2c1 2 2 4.2 2 8 0 5.5-4.8 10-10 10Z" /><path d="M2 21c0-3 1.9-5.4 5.2-6.3C9 14.2 11 13 12 11" /></Ico>
+const MODEL_ICONS = { crown: CrownIcon, hourglass: HourglassIcon, star: StarIcon, leaf: LeafIcon }
 
 function OptionLabel({ option }) {
-  const Icon = MODEL_ICONS[option.icon]
+  // A model can carry one icon or several (icon and iconLabel are then arrays).
+  const icons = [].concat(option.icon || [])
+  const labels = [].concat(option.iconLabel || [])
   return (
     <>
       <span>{option.name}</span>
-      {Icon && (
-        <span className={`model-icon ${option.icon}`} role="img" aria-label={option.iconLabel}>
-          <Icon />
-        </span>
-      )}
+      {icons.map((name, i) => {
+        const Icon = MODEL_ICONS[name]
+        return (
+          <span key={name} className={`model-icon ${name}`} role="img" aria-label={labels[i]}>
+            <Icon />
+          </span>
+        )
+      })}
       {option.tag && <span className="option-tag">{option.tag}</span>}
     </>
   )
