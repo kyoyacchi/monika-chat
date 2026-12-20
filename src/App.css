@@ -915,6 +915,14 @@ button.ghost:hover:not(:disabled) {
   cursor: not-allowed;
 }
 
+/* No API key yet: the whole row is grayed out. */
+.modal .toggle-field.disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+  filter: grayscale(1);
+}
+.modal .toggle-field.disabled input[type="checkbox"]:disabled { opacity: 1; }
+
 /* API key field with copy / clear inside the input's right edge */
 .keyfield { position: relative; }
 .modal .keyfield.filled input { padding-right: 82px; }

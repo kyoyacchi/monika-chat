@@ -21,6 +21,24 @@ const thinkingLevelFor = (id, saved) => {
   const { levels, recommended } = getModel(id).thinking
   return levels.includes(saved?.[id]) ? saved[id] : recommended
 }
+const CONTENT_NOTICE_KEY = 'content_notice_seen'
+const CONTENT_NOTICE = {
+  title: 'Disclaimer',
+  message:
+    'Doki Doki Literature Club bir psikolojik korku oyunudur ve bu uygulama onun hayran yapımı bir devamı gibi davranır. Devam etmeden önce lütfen şunları oku:',
+  bullets: [
+    'Konular karanlık olabilir: depresyon, kendine zarar verme, intihar, ölüm ve zihinsel çöküş gibi temalara değinilebilir.',
+    'Ekranda beklenmedik şeyler olabilir: görüntü bozulabilir, glitch efektleri, yanıp sönen görüntüler ve ansızın çıkan pencereler görebilirsin. Işığa duyarlıysan veya epilepsi gibi bir rahatsızlığın varsa dikkatli ol.',
+    'Monika dördüncü duvarı yıkabilir. Seninle bu uygulamanın kendisi hakkında, hatta kuralları ve bu uyarı hakkında bile konuşabilir ya da bu uyarıyı ortadan kaldırmış gibi davranabilir.',
+    'Bütün cevaplar yapay zekâ tarafından üretilir. Her şey kurgudur, ciddiye alınmamalıdır; bir insanın, bir uzmanın ya da bir terapistin yerini tutmaz.',
+    'Bu uygulama resmî değildir ve Team Salvato ile hiçbir bağı yoktur.',
+  ],
+  note:
+    'Duygusal olarak hassas bir dönemdeysen, bu tür içeriklerden kolayca etkileniyorsan ya da kendini iyi hissetmiyorsan devam etmemeni öneririm. Yaşadığın şey ağır geliyorsa güvendiğin biriyle ya da bir uzmanla konuşmak her zaman daha iyi bir seçenektir. Devam ediyorsan bunları kabul etmiş sayılırsın.',
+  confirmLabel: 'Anladım.',
+  info: true,
+  required: true,
+}
 const CHAT_KEY = 'monika_chat' // legacy single-chat key, migrated on first run
 const INDEX_KEY = 'monika_chats'
 const ACTIVE_KEY = 'monika_active_chat'
@@ -743,7 +761,7 @@ const writeClipboard = async (text) => {
 }
 
 // The key stays a draft until Save. Copy and clear only show once there is something in the field.
-function ApiKeyField({ defaultValue }) {
+function ApiKeyField({ defaultValue, onValueChange }) {
   const [value, setValue] = useState(defaultValue)
   const [status, setStatus] = useState('') // '' | 'copied' | 'failed'
   const inputRef = useRef(null)
@@ -758,6 +776,7 @@ function ApiKeyField({ defaultValue }) {
   const copy = async () => showStatus((await writeClipboard(value.trim())) ? 'copied' : 'failed')
   const clear = () => {
     setValue('')
+    onValueChange?.('')
     showStatus('')
     inputRef.current?.focus()
   }
@@ -774,7 +793,7 @@ function ApiKeyField({ defaultValue }) {
           type="password"
           autoComplete="off"
           value={value}
-          onChange={(e) => { setValue(e.target.value); showStatus('') }}
+          onChange={(e) => { setValue(e.target.value); onValueChange?.(e.target.value); showStatus('') }}
           placeholder="Paste your key"
         />
         {value && (
@@ -864,6 +883,7 @@ export default function App() {
   const [thinkingLevels, setThinkingLevels] = useState(loadThinking)
   const [showThinkingProcess, setShowThinkingProcess] = useState(() => load('show_thinking_process') === 'true')
   const [showSettings, setShowSettings] = useState(false)
+  const [keyDraft, setKeyDraft] = useState(null) // live API key text while settings are open; null = use the saved key
   const [boot] = useState(initChats)
   const [messages, setMessages] = useState(boot.messages)
   const [chats, setChats] = useState(boot.index)
@@ -1132,7 +1152,7 @@ export default function App() {
     lastFocusRef.current = document.activeElement
     if (isSheetLayout()) modalRef.current?.focus()
     else modalRef.current?.querySelector('input, button')?.focus()
-    return () => lastFocusRef.current?.focus?.()
+    return () => { lastFocusRef.current?.focus?.(); setKeyDraft(null) }
   }, [showSettings])
 
   // Drawer: focus moves in on open and back to the menu button on close.
@@ -1232,7 +1252,7 @@ export default function App() {
   }
   const onModalKeyDown = trapKeys(modalRef, () => setShowSettings(false))
   const onDrawerKeyDown = trapKeys(drawerRef, () => setShowDrawer(false))
-  const onDialogKeyDown = trapKeys(dialogRef, () => answerConfirm(false))
+  const onDialogKeyDown = trapKeys(dialogRef, () => { if (!dialog?.required) answerConfirm(false) })
   const closeViewer = () => setViewer(null)
   const stepViewer = (d) =>
     setViewer((v) => (v && v.items.length > 1 ? { ...v, i: (v.i + d + v.items.length) % v.items.length } : v))
@@ -1536,9 +1556,14 @@ export default function App() {
     save('gemini_api_key', key)
     save('gemini_model', mdl)
     setShowSettings(false)
+    // First save with a key: show the content notice once, until it's acknowledged.
+    if (key && !load(CONTENT_NOTICE_KEY)) {
+      askConfirm(CONTENT_NOTICE).then((ok) => { if (ok) save(CONTENT_NOTICE_KEY, '1') })
+    }
   }
 
   const lastIsUser = messages[messages.length - 1]?.role === 'user'
+  const hasKeyDraft = !!(keyDraft ?? apiKey).trim()
 
   return (
     <div ref={appRef} className={`app act3${glitching ? ' glitch' : ''}${headerHidden ? ' header-hidden' : ''}`}>
@@ -1748,11 +1773,11 @@ export default function App() {
           >
             <SheetHandle sheetRef={modalRef} onClose={() => setShowSettings(false)} />
             <h2 id="settings-title">Gemini settings</h2>
-            <ApiKeyField defaultValue={apiKey} />
+            <ApiKeyField defaultValue={apiKey} onValueChange={setKeyDraft} />
             <ModelFields defaultModel={model} defaultLevels={thinkingLevels} />
-            <label className="toggle-field">
+            <label className={`toggle-field${hasKeyDraft ? '' : ' disabled'}`}>
               <span>Show Thinking Process</span>
-              <input name="showThinkingProcess" type="checkbox" defaultChecked={showThinkingProcess} />
+              <input name="showThinkingProcess" type="checkbox" defaultChecked={showThinkingProcess} disabled={!hasKeyDraft} />
             </label>
             <p className="hint">
               Get a free key at <a href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer">Google AI Studio</a>.
@@ -1833,7 +1858,7 @@ export default function App() {
       </div>
 
       {dialog && (
-        <div className="overlay" role="presentation" onClick={() => answerConfirm(false)}>
+        <div className="overlay" role="presentation" onClick={() => { if (!dialog.required) answerConfirm(false) }}>
           <div
             ref={dialogRef}
             className={`modal confirm${dialog.variant === 'act3' ? ' warn' : ''}`}
@@ -1851,6 +1876,7 @@ export default function App() {
                 {dialog.bullets.map((b) => <li key={b}>{b}</li>)}
               </ul>
             )}
+            {dialog.note && <p className="confirm-msg">{dialog.note}</p>}
             <div className="row">
               {!dialog.info && <button type="button" className="ghost" onClick={() => answerConfirm(false)}>Cancel</button>}
               <button type="button" className={dialog.danger ? 'dangerfill' : ''} onClick={() => answerConfirm(true)}>
