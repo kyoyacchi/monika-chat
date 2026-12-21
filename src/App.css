@@ -48,7 +48,8 @@ html, body, #root { height: 100%; margin: 0; }
 }
 
 body {
-  font-family: 'Nunito', system-ui, sans-serif;
+  /* Noto Sans JP covers Japanese glyphs, which Nunito does not have. */
+  font-family: 'Nunito', 'Noto Sans JP', system-ui, sans-serif;
   color: var(--ink);
   background-color: var(--bg);
   background-image: radial-gradient(var(--dot) 3px, transparent 3.5px);
@@ -1489,7 +1490,7 @@ button.dangerfill { background: #c0392b; color: #fff; }
 
 .monika-popup-content h3 {
   margin: 0 0 2rem;
-  font-family: 'Fredoka', 'Nunito', system-ui, sans-serif;
+  font-family: 'Fredoka', 'Nunito', 'Noto Sans JP', system-ui, sans-serif;
   font-weight: 400;
   font-size: 2.25rem;
   letter-spacing: 0.025em;
