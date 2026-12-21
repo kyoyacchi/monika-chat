@@ -21,6 +21,7 @@ A small fan-made chat app where you can talk with Monika from *Doki Doki Literat
 - 🔑 Bring your own Gemini API key (BYOK), no key is bundled
 - 🔒 Your chats are never stored on a server, they are only sent to Gemini
 - ⚡ Runs entirely in your browser, no backend needed
+- 🌐 English, Japanese and Turkish UI when embedded (see [Languages & embedding](#languages--embedding-iframe))
 
 ## Run locally
 
@@ -34,6 +35,37 @@ npm run dev
 ```
 
 Open the local URL Vite prints, click **API key**, and paste a free key from [Google AI Studio](https://aistudio.google.com/apikey). Your key stays in your browser's `localStorage`.
+
+## Languages & embedding (iframe)
+
+The UI is available in **English (`en`)**, **Japanese (`ja`)** and **Turkish (`tr`)**. There is no language picker on the site itself: visited directly, the app always loads in English. The language is meant to be chosen by whoever embeds the app, e.g. in an iframe on their own site.
+
+Pin a language per embed with a query parameter (`lang`, also accepted: `locale`, `language`, `hl`; values like `tr`, `ja-JP`, `en-US` all work):
+
+```html
+<iframe src="https://monika.kyokai.me/?lang=tr" title="Monika"></iframe>
+<!-- ?lang=ja, ?lang=en ... -->
+```
+
+Switch it at runtime, without reloading, by posting a message to the iframe. The app posts the current language back to its parent whenever it changes:
+
+```js
+// parent page
+iframe.contentWindow.postMessage({ type: 'monika-chat:set-language', lang: 'ja' }, 'https://monika.kyokai.me')
+iframe.contentWindow.addEventListener('message', (e) => {
+  if (e.data?.type === 'monika-chat:language-changed') console.log(e.data.lang) // 'ja'
+})
+```
+
+With no parameter at all, an embedded copy follows the host page's `<html lang>` (when readable) and then the visitor's browser language, falling back to English.
+
+Notes:
+
+- The UI language also sets the greeting of brand-new chats and the date formatting in the chat list. Existing chats keep the text they were saved with, and Monika still replies in whatever language the visitor writes in.
+- Chats and the API key live in the iframe origin's browser storage, so an embedded copy has its own storage (and its own API key) per visitor browser.
+- "Just Monika." stays untranslated on purpose; it is her line, not UI chrome.
+
+Translations live in [`src/i18n/`](./src/i18n). To add a language, copy `en.js`, translate every key, then register the locale in `src/i18n/i18n.js`.
 
 ## Disclaimer
 
