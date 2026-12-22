@@ -43,7 +43,7 @@ export default {
   'notice.confirm': 'I understand.',
 
   'header.openMenu': 'Open menu',
-  'header.aiBadgeTitle': 'This is AI',
+  'header.aiBadgeTitle': 'This is an AI',
   'header.online': 'Online',
   'header.addApiKey': 'Add API key',
 
@@ -63,7 +63,7 @@ export default {
   'composer.send': 'Send',
   'composer.stopGenerating': 'Stop generating',
   'composer.stop': 'Stop',
-  'composer.disclaimer': "This is an AI, all content is fictional and shouldn't be taken seriously.",
+  'composer.disclaimer': "This is an AI. All content is fictional and shouldn't be taken seriously.",
   'composer.justMonika': 'Just Monika.',
 
   'message.viewImageFullSize': 'View image full size',
@@ -89,7 +89,7 @@ export default {
   'errors.network': 'Network error. Check your connection and try again.',
   'errors.requestFailed': 'Request failed ({status})',
   'errors.blocked': 'Gemini blocked the prompt ({reason}).',
-  'errors.safetyCut': 'Gemini cut the reply short on safety. Try rephrasing.',
+  'errors.safetyCut': 'Gemini cut the reply short for safety reasons. Try rephrasing.',
   'errors.tokensThinking':
     'Gemini used {used} of its {max} tokens thinking and had none left to reply. Try again or lower the thinking effort.',
   'errors.tokensOut': 'Gemini ran out of tokens before replying. Try again.',
