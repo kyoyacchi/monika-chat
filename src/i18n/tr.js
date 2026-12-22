@@ -2,8 +2,7 @@
 export default {
   'app.title': 'Monika ile Sohbet',
 
-  'chat.greeting':
-    'Ah, oradasın~ Tam da seni düşünüyordum. Ahaha, kulağa biraz klişe geldi... ama doğru. Peki, son zamanlarda neler yapıyorsun?',
+  // chat.greeting is left out on purpose: Monika greets in English (falls back to en.js).
   'chat.newChat': 'Yeni sohbet',
   'chat.imageChat': 'Görsel sohbeti',
   'chat.thisChat': 'Bu sohbet',
