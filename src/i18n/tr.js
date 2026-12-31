@@ -59,6 +59,8 @@ export default {
   'composer.attachImageTitle': 'Görsel ekle (WEBP, PNG, JPG, JPEG)',
   'composer.previewImage': 'Eklenen görseli önizle',
   'composer.removeImage': 'Görseli kaldır',
+  'composer.expand': 'Mesaj kutusunu büyüt',
+  'composer.collapse': 'Mesaj kutusunu küçült',
   'composer.send': 'Gönder',
   'composer.stopGenerating': 'Yanıtı durdur',
   'composer.stop': 'Durdur',

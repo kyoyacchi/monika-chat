@@ -478,6 +478,7 @@ button.mini:hover:not(:disabled) {
 }
 
 .bar {
+  position: relative;
   display: flex;
   align-items: flex-end;
   gap: 2px;
@@ -533,6 +534,68 @@ button.mini:hover:not(:disabled) {
 }
 
 button.attach { height: 38px; width: 38px; min-height: 38px; border-radius: 50%; }
+
+/* Sits in the free space above the send button once the message gets long. */
+button.iconbtn.expand {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 38px;
+  height: 38px;
+  min-height: 38px;
+  border-radius: 50%;
+}
+
+/* Large message editor */
+.expanded-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 100%;
+  z-index: 40;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: calc(12px + env(safe-area-inset-top)) 12px calc(12px + env(safe-area-inset-bottom));
+  background: rgba(40, 20, 30, 0.55);
+  backdrop-filter: blur(3px);
+}
+
+.modal.expanded {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-width: 640px;
+  height: 100%;
+  max-height: 640px;
+  padding: 14px;
+}
+
+.expanded-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-left: 4px;
+}
+
+.expanded textarea {
+  flex: 1;
+  min-height: 0;
+  max-height: none;
+}
+
+/* The pink border and glow already show focus. */
+.expanded textarea:focus-visible { outline: none; }
+
+.expanded-foot {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+}
+
+.expanded-foot .pending { margin: 0; }
+.expanded-foot .sendbtn { margin-left: auto; }
 
 button.sendbtn {
   width: 38px;
