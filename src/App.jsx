@@ -601,6 +601,8 @@ const SendIcon = () => <Ico size={20} sw={2.6}><path d="M12 19V5" /><path d="m5 
 const StopIcon = () => <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2.5" /></svg>
 const ImageIcon = () => <Ico><rect x="3" y="3" width="18" height="18" rx="3" /><circle cx="8.5" cy="8.5" r="1.5" /><path d="M21 15l-5-5L5 21" /></Ico>
 const TrashIcon = () => <Ico size={18}><path d="M3 6h18" /><path d="M8 6V4h8v2" /><path d="M6 6l1 14h10l1-14" /><path d="M10 11v5M14 11v5" /></Ico>
+const ExpandIcon = () => <Ico size={18}><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7" /></Ico>
+const CollapseIcon = () => <Ico><path d="M4 14h6v6M20 10h-6V4M14 10l7-7M10 14l-7 7" /></Ico>
 const ImportIcon = () => <Ico><path d="M12 3v12" /><path d="m7 10 5 5 5-5" /><path d="M4 21h16" /></Ico>
 const ExportIcon = () => <Ico><path d="M12 15V3" /><path d="m7 8 5-5 5 5" /><path d="M4 21h16" /></Ico>
 const KeyIcon = () => <Ico><circle cx="8" cy="15" r="4" /><path d="m11 12 9-9" /><path d="m16 7 3 3" /></Ico>
@@ -938,6 +940,11 @@ export default function App() {
   const fileRef = useRef(null)
   const imgRef = useRef(null)
   const [pending, setPending] = useState(null) // image waiting to be sent
+  const [expanded, setExpanded] = useState(false) // large editor window for long messages
+  const [canExpand, setCanExpand] = useState(false) // the composer text is more than three lines
+  const expandedRef = useRef(null)
+  const expandedOverlayRef = useRef(null)
+  const expandedTextRef = useRef(null)
 
   const glitch = (ms = 700) => {
     clearTimeout(glitchTimer.current)
@@ -1062,6 +1069,39 @@ export default function App() {
     if (el && readComposer(el) !== input) el.innerText = input
   }, [input])
 
+  // Offer the large editor once the message is longer than three lines.
+  useEffect(() => {
+    const el = taRef.current
+    if (!el) return
+    const css = getComputedStyle(el)
+    const threeLines = parseFloat(css.lineHeight) * 3 + parseFloat(css.paddingTop) + parseFloat(css.paddingBottom)
+    setCanExpand(!!input && el.scrollHeight > threeLines + 2)
+  }, [input])
+
+  // Large editor: focus at the end of the text, and stay above the phone keyboard.
+  useEffect(() => {
+    if (!expanded) return
+    const before = document.activeElement
+    const ta = expandedTextRef.current
+    ta?.focus()
+    ta?.setSelectionRange(ta.value.length, ta.value.length)
+    const vv = window.visualViewport
+    const fit = () => {
+      const el = expandedOverlayRef.current
+      if (!el || !vv) return
+      el.style.top = `${vv.offsetTop}px`
+      el.style.height = `${vv.height}px`
+    }
+    fit()
+    vv?.addEventListener('resize', fit)
+    vv?.addEventListener('scroll', fit)
+    return () => {
+      vv?.removeEventListener('resize', fit)
+      vv?.removeEventListener('scroll', fit)
+      before?.focus?.()
+    }
+  }, [expanded])
+
   // Pasted or dropped images anywhere on the page become the pending attachment.
   useEffect(() => {
     const imageFrom = (dt) => {
@@ -1075,7 +1115,7 @@ export default function App() {
     }
     const onPaste = (e) => {
       const t = e.target
-      const inOtherField = t instanceof HTMLElement && t !== taRef.current && (t.isContentEditable || /^(INPUT|TEXTAREA)$/.test(t.tagName))
+      const inOtherField = t instanceof HTMLElement && t !== taRef.current && t !== expandedTextRef.current && (t.isContentEditable || /^(INPUT|TEXTAREA)$/.test(t.tagName))
       if (inOtherField) return
       const file = imageFrom(e.clipboardData)
       if (!file) return
@@ -1262,6 +1302,7 @@ export default function App() {
   const onModalKeyDown = trapKeys(modalRef, () => setShowSettings(false))
   const onDrawerKeyDown = trapKeys(drawerRef, () => setShowDrawer(false))
   const onDialogKeyDown = trapKeys(dialogRef, () => { if (!dialog?.required) answerConfirm(false) })
+  const onExpandedKeyDown = trapKeys(expandedRef, () => setExpanded(false))
   const closeViewer = () => setViewer(null)
   const stepViewer = (d) =>
     setViewer((v) => (v && v.items.length > 1 ? { ...v, i: (v.i + d + v.items.length) % v.items.length } : v))
@@ -1553,6 +1594,19 @@ export default function App() {
     if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && !isTouchKeyboard()) { e.preventDefault(); send() }
   }
 
+  const sendExpanded = () => {
+    setExpanded(false)
+    send()
+  }
+
+  // Enter only adds a line in the large editor; Ctrl/Cmd+Enter sends.
+  const onExpandedTextKeyDown = (e) => {
+    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !e.nativeEvent.isComposing && !loading) {
+      e.preventDefault()
+      sendExpanded()
+    }
+  }
+
   const saveSettings = (e) => {
     e.preventDefault()
     const f = new FormData(e.target)
@@ -1761,12 +1815,61 @@ export default function App() {
               <SendIcon />
             </button>
           )}
+          {canExpand && (
+            <button type="button" className="iconbtn expand" onClick={() => setExpanded(true)} aria-label={t('composer.expand')} title={t('composer.expand')}>
+              <ExpandIcon />
+            </button>
+          )}
         </div>
         <p className={`disclaimer${disclaimerHidden ? ' hidden' : ''}`}>
           <span className="disclaimer-text">{t('composer.disclaimer')}</span>
           <span className="disclaimer-monika" aria-hidden={!disclaimerHidden}>{t('composer.justMonika')}</span>
         </p>
       </footer>
+
+      {expanded && (
+        <div ref={expandedOverlayRef} className="expanded-overlay" role="presentation" onClick={() => setExpanded(false)}>
+          <div
+            ref={expandedRef}
+            className="modal expanded"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="expanded-title"
+            onClick={(e) => e.stopPropagation()}
+            onKeyDown={onExpandedKeyDown}
+          >
+            <div className="expanded-head">
+              <h2 id="expanded-title">{t('composer.messageAria')}</h2>
+              <button type="button" className="iconbtn" onClick={() => setExpanded(false)} aria-label={t('composer.collapse')} title={t('composer.collapse')}>
+                <CollapseIcon />
+              </button>
+            </div>
+            <textarea
+              ref={expandedTextRef}
+              aria-label={t('composer.messageAria')}
+              placeholder={t('composer.placeholder')}
+              value={input}
+              readOnly={loading}
+              spellCheck
+              onChange={(e) => setInput(e.target.value)}
+              onKeyDown={onExpandedTextKeyDown}
+            />
+            <div className="expanded-foot">
+              {pending && (
+                <div className="pending">
+                  <img src={`data:${pending.mime};base64,${pending.data}`} alt={t('message.attachedByUserAlt')} />
+                  <button type="button" className="iconbtn x" onClick={() => setPending(null)} aria-label={t('composer.removeImage')}>
+                    <CloseIcon />
+                  </button>
+                </div>
+              )}
+              <button type="button" className="sendbtn" onClick={sendExpanded} disabled={loading || (!input.trim() && !pending)} aria-label={t('composer.send')} title={t('composer.send')}>
+                <SendIcon />
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {showSettings && (
         <div className="overlay sheet-overlay" role="presentation" onClick={() => setShowSettings(false)}>

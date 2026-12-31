@@ -60,6 +60,8 @@ export default {
   'composer.attachImageTitle': '画像を添付（WEBP、PNG、JPG、JPEG）',
   'composer.previewImage': '添付画像をプレビュー',
   'composer.removeImage': '画像を削除',
+  'composer.expand': '入力欄を拡大',
+  'composer.collapse': '入力欄を縮小',
   'composer.send': '送信',
   'composer.stopGenerating': '生成を停止',
   'composer.stop': '停止',

@@ -60,6 +60,8 @@ export default {
   'composer.attachImageTitle': 'Attach image (WEBP, PNG, JPG, JPEG)',
   'composer.previewImage': 'Preview attached image',
   'composer.removeImage': 'Remove image',
+  'composer.expand': 'Expand message box',
+  'composer.collapse': 'Shrink message box',
   'composer.send': 'Send',
   'composer.stopGenerating': 'Stop generating',
   'composer.stop': 'Stop',
